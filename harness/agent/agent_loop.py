@@ -116,17 +116,27 @@ def run_agent_step(
         send_image=send_img,
     )
     action = _attach_region_if_needed(snapshot, _extract_valid_action(resp))
-    if action is not None:
+    # Chặn gọi visual_triage_shelf sớm khi kệ chưa sáng (chưa có >= 4 role="img" trên snapshot)
+    img_count = sum(1 for r in (snapshot.get("refs") or []) if isinstance(r, Mapping) and r.get("role") == "img")
+    premature_vision = bool(action is not None and action.get("type") == "visual_triage_shelf" and img_count < 4)
+    if action is not None and not premature_vision:
         return action
 
-    # Lần gọi 2 (tối đa 1 lần retry): yêu cầu sửa đúng định dạng JSON hành động hợp lệ
+    # Lần gọi 2 (tối đa 1 lần retry): yêu cầu sửa đúng định dạng JSON hoặc bật đèn trước khi gọi thị giác
     bad_snippet = ""
     if isinstance(resp, Mapping):
         bad_snippet = str(resp.get("text") or resp.get("raw_text") or resp.get("parsed") or "")[:400]
     allowed_str = ", ".join(sorted(_VALID_ACTION_TYPES))
+    if premature_vision:
+        extra_note = (
+            "LỖI: Trên trang hiện chưa có đủ ảnh kệ (role='img' < 4), nên KHÔNG được gọi visual_triage_shelf. "
+            "Hãy đóng cận cảnh đang mở (nếu có) và bấm nút bật đèn chiếu kệ (hoặc đọc đồ vật còn thiếu) trước."
+        )
+    else:
+        extra_note = f"Phản hồi trước không đúng định dạng JSON hành động hợp lệ: {bad_snippet}"
     repair_prompt = (
         f"{user_text}\n\n"
-        f"[SỬA ĐỊNH DẠNG JSON] Phản hồi trước không đúng định dạng JSON hành động hợp lệ: {bad_snippet}\n"
+        f"[SỬA HÀNH ĐỘNG JSON] {extra_note}\n"
         f"Chỉ trả về DUY NHẤT 1 đối tượng JSON có khóa \"type\" thuộc [{allowed_str}] "
         f"cùng các trường cần thiết (ref/value/region/reason; bắt buộc ghi rõ \"region\" theo <legend> nếu có nút trùng tên), "
         f"không kèm giải thích ngoài JSON."

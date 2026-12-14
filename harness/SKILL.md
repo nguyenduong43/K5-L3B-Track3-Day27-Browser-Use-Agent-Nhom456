@@ -23,15 +23,13 @@
 
 ## [CONTEXT: muc_luc]
 ### Khu vực kệ ấn bản & ổ khóa xác nhận
-1. **Thu thập manh mối đúng thứ tự:**
-   - Mở đọc Tờ dặn/phiếu mô tả yêu cầu để nắm đặc điểm ấn bản cần tìm.
-   - Mở Ngăn thẻ hoặc ghi chú liên quan để tìm chữ số đầu tiên của mã khóa.
-   - Nếu kệ đang tối hoặc chưa rõ ảnh, bật đèn chiếu kệ trước khi kiểm tra kệ.
-2. **Công cụ thị giác & Thăng cấp bộ nhớ:**
-   - Khi mở kệ thấy nhiều ảnh (`role="img"`) mà phần chữ không mô tả chi tiết bìa sách, bắt buộc gọi `visual_triage_shelf` (kèm mô tả yêu cầu) để chọn đúng vị trí ấn bản.
-   - Rút ấn bản được chọn để xem mã tem (`LC-...`) và giữ mã đó ở `<unverified_hypotheses>` cho tới khi mở được ổ khóa.
-   - Ghép đủ 3 chữ số (chữ số đầu + 2 chữ số của mã tem) để mở hộp khóa bằng `set_lock_wheels`, sau đó bấm nút mở chốt. Chỉ sau khi trạng thái xác nhận mở khóa thành công, mã tem mới trở thành dữ kiện bền trong `<verified_facts>`.
-3. **Hành động cấm:** Không bấm chọn mù sách trên kệ ảnh khi chưa bật đèn/chưa gọi `visual_triage_shelf`; không đoán mò mã khóa lặp đi lặp lại.
+1. **Thực hiện đúng thứ tự 5 bước (không mở lặp lại đồ vật đã xem trong `<room_context>`):**
+   - **Bước 1:** Mở Tờ dặn/phiếu mô tả để đọc đặc điểm ấn bản cần tìm → đóng cận cảnh.
+   - **Bước 2:** Mở Ngăn thẻ (bấm kéo ngăn thẻ nếu có) để đọc chữ số đầu tiên của mã khóa → đóng cận cảnh.
+   - **Bước 3:** Nếu chưa thấy ≥ 4 phần tử `role="img"` trên `interactive_refs`, **bắt buộc bấm nút Đèn chiếu kệ** trước để làm sáng kệ sách.
+   - **Bước 4:** Khi đã thấy ≥ 4 `role="img"`, gọi `visual_triage_shelf` (kèm mô tả yêu cầu) → bấm rút đúng ấn bản tại vị trí được chọn để xem mã tem (`LC-...`, giữ ở `<unverified_hypotheses>`) → đóng cận cảnh.
+   - **Bước 5:** Mở Hộp khóa đồng → gọi `set_lock_wheels` với mã 3 chữ số (chữ số đầu + 2 chữ số mã tem) → bấm Mở chốt. Chỉ sau khi mở khóa thành công, mã tem mới thành dữ kiện bền trong `<verified_facts>`.
+2. **Hành động cấm:** Tuyệt đối không gọi `visual_triage_shelf` khi chưa bật đèn / chưa có ≥ 4 `role="img"`; không bấm chọn mù sách trên kệ ảnh; không đoán mò mã khóa lặp đi lặp lại.
 
 ## [CONTEXT: khi_ap]
 ### Khu vực quy chế bảo quản & trạm điều khiển

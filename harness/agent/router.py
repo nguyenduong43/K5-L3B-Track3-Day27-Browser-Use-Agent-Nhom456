@@ -122,12 +122,12 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": f"leo thang model mạnh (consecutive_failures={failures}, upgrade={upgrade_requested})",
         }
 
-    # 2. Kệ nhiều ảnh cần thị giác: bật gemini-decision-1, dùng model chat rẻ nhất làm điều phối
+    # 2. Kệ nhiều ảnh cần thị giác: bật gemini-decision-1, dùng model cân bằng để gọi đúng visual_triage_shelf và xử lý tiếp
     if visual_shelf:
         return {
-            "model": cheapest_chat_model(),
-            "reasoning_effort": "none",
-            "max_output_tokens": 500,
+            "model": _BALANCED_MODEL,
+            "reasoning_effort": "low",
+            "max_output_tokens": 600,
             "temperature": None,
             "send_image": True,
             "use_visual_decision": True,
@@ -136,7 +136,7 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": "kệ nhiều ảnh thiếu mô tả chữ — bật use_visual_decision (gemini-decision-1)",
         }
 
-    # 3. Bước rủi ro cao hoặc suy luận nhiều ràng buộc (thu ngân, quy chế, cảnh báo, nút trùng tên)
+    # 3. Bước rủi ro cao hoặc suy luận nhiều bước/ràng buộc (mục lục, quy chế, thu ngân, cảnh báo, nút trùng tên)
     high_risk = (
         has_alert
         or has_invalid
@@ -144,7 +144,7 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
         or submit_count >= 1
         or combobox_count >= 2
         or _has_duplicate_buttons(refs)
-        or context_id in ("khi_ap", "thu_ngan")
+        or context_id in ("muc_luc", "khi_ap", "thu_ngan")
     )
     if high_risk:
         return {
