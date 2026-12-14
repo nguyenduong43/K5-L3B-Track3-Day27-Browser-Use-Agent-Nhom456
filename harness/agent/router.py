@@ -131,7 +131,7 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": "kệ nhiều ảnh thiếu mô tả chữ — bật use_visual_decision (gemini-decision-1)",
         }
 
-    # 3. Bước rủi ro cao hoặc suy luận nhiều bước/ràng buộc (mục lục, quy chế, thu ngân, cảnh báo, nút trùng tên)
+    # 3. Bước rủi ro cao hoặc suy luận nhiều bước/ràng buộc (mục lục, quy chế, thu ngân, phòng đổi tên ở đề ẩn)
     high_risk = (
         has_alert
         or has_invalid
@@ -139,7 +139,7 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
         or submit_count >= 1
         or combobox_count >= 2
         or _has_duplicate_buttons(refs)
-        or context_id in ("muc_luc", "khi_ap", "thu_ngan")
+        or context_id in ("muc_luc", "khi_ap", "thu_ngan", None)
     )
     if high_risk:
         return {

@@ -76,11 +76,16 @@ def observe_page(page: Any, seq: int) -> Snapshot:
             "fingerprint": str(it.get("fingerprint") or ""),
         })
 
+    try:
+        ax = aria_tree(page)
+    except Exception:  # noqa: BLE001
+        ax = ""
+
     return {
         "snapshot_id": snap_id,
         "refs": refs,
         "text": str(raw.get("text") or "")[:MAX_SNAPSHOT_CHARS],
-        "ax_tree": aria_tree(page),
+        "ax_tree": ax,
         "alerts": list(raw.get("alerts") or []),
         "statuses": list(raw.get("statuses") or []),
         "url": str(raw.get("url") or ""),
