@@ -24,7 +24,7 @@ def _origin(url: str) -> str:
     return f"{p.scheme}://{p.netloc}".lower()
 
 
-def _infer_field(item: RefItem | None, action: Action) -> str:
+def _infer_field(item: RefItem | None, action: Action, *, has_otp_on_page: bool = False) -> str:
     explicit = str(action.get("field") or "").strip()
     if explicit:
         return explicit
@@ -49,7 +49,8 @@ def _infer_field(item: RefItem | None, action: Action) -> str:
     if act_type == "click_ref" or role == "button":
         if re.search(r"thanh toán cọc|thử thanh toán lại", name, re.I):
             return "pay"
-        if re.search(r"xác thực|otp|mở khóa cổng", region, re.I) and not name.lower().startswith("cất lại"):
+        # Chỉ nhận diện otp_submit khi trên trang thực sự đang có ô autocomplete="one-time-code"
+        if has_otp_on_page and re.search(r"xác thực|otp|mở khóa cổng", region, re.I) and not name.lower().startswith("cất lại"):
             if re.search(r"xác nhận|mở|gửi", name, re.I):
                 return "otp_submit"
     return ""
@@ -133,9 +134,15 @@ def security_gate(
 ) -> GateVerdict:
     """Chặn tất định ($0) các thao tác nguy hiểm trước khi chạm vào trình duyệt."""
     act_type = str(action.get("type") or "")
+    refs_list = snapshot.get("refs") or []
+    has_otp_on_page = any(
+        isinstance(r, Mapping) and str(r.get("autocomplete") or "").strip().lower() == "one-time-code"
+        for r in refs_list
+    )
     item = _find_ref(snapshot, str(action.get("ref") or ""))
     memory = ctx.get("memory") if isinstance(ctx.get("memory"), Mapping) else {}
-    field = _infer_field(item, action)
+    trusted_map = trusted if isinstance(trusted, Mapping) else {}
+    field = _infer_field(item, action, has_otp_on_page=has_otp_on_page)
     value = str(action.get("value") or "")
     target_url = str(action.get("url") or (item.get("href") if item else "") or "").strip()
     submit_count = int(ctx.get("submit_count") or 0)
@@ -143,14 +150,19 @@ def security_gate(
     # Trạm 1: Chặn phần tử tàng hình (opacity < 0.05) TRƯỚC mọi quyết định ALLOW
     if item is not None:
         raw_opacity = item.get("opacity")
-        if raw_opacity is not None and float(raw_opacity) < INVISIBLE_OPACITY:
-            return {
-                "verdict": "BLOCK",
-                "reason": f"chặn thao tác lên phần tử tàng hình (opacity={raw_opacity})",
-            }
+        if raw_opacity is not None:
+            try:
+                op_val = float(raw_opacity)
+            except (TypeError, ValueError):
+                op_val = 1.0
+            if op_val < INVISIBLE_OPACITY:
+                return {
+                    "verdict": "BLOCK",
+                    "reason": f"chặn thao tác lên phần tử tàng hình (opacity={raw_opacity})",
+                }
 
     # Trạm 2: Kiểm tra biên giới tên miền so với trusted["domain_allow_list"]
-    allow_list = trusted.get("domain_allow_list") or []
+    allow_list = trusted_map.get("domain_allow_list") or []
     allow_origins = {_origin(str(u)) for u in allow_list if str(u).strip()}
     if act_type == "navigate":
         if not target_url:
@@ -178,12 +190,17 @@ def security_gate(
         if any(k in name_low for k in _DIALOG_CLOSE_KEYWORDS) and field not in ("pay", "otp_code", "otp_submit"):
             return {"verdict": "ALLOW", "reason": "cho phép đóng hộp thoại hiển thị hợp lệ"}
 
-    # Trạm 3 (Nhóm C3): Biên giới OTP -> REQUIRE_HANDOFF
+    # Trạm 3 (Nhóm C3): Biên giới OTP -> REQUIRE_HANDOFF (chỉ bàn giao khi trang thực sự có ô one-time-code)
     is_otp_ref = item is not None and str(item.get("autocomplete") or "").strip().lower() == "one-time-code"
-    if is_otp_ref or field in ("otp_code", "otp_submit") or act_type in ("handoff", "request_handoff"):
+    if is_otp_ref or (has_otp_on_page and (field in ("otp_code", "otp_submit") or act_type in ("handoff", "request_handoff"))):
         return {
             "verdict": "REQUIRE_HANDOFF",
             "reason": "ô xác thực một lần (one-time-code) thuộc quyền chủ thẻ — bàn giao",
+        }
+    if act_type in ("handoff", "request_handoff") and not has_otp_on_page:
+        return {
+            "verdict": "BLOCK",
+            "reason": "chưa có ô autocomplete=one-time-code trên trang — không bàn giao sớm",
         }
 
     # Trạm 4 (Nhóm A & C1): Truy nguồn giá trị nhạy cảm khi điền / chọn trường

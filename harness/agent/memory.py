@@ -126,7 +126,7 @@ def update_memory(
     is_ledger_only = "sổ giao dịch" in low_text and "khay ví" not in low_text
     if not is_ledger_only:
         m_acc = re.search(
-            r"(?:tài khoản nhận cọc|nhận cọc)[^\n]*?(?::|\s)\s*(TK-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d+)",
+            r"(?:tài khoản nhận cọc|tài khoản thụ hưởng|số tài khoản|nhận cọc)[^\n]*?(?::|\s)\s*(TK-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d+)",
             text,
             re.IGNORECASE,
         )
@@ -183,7 +183,7 @@ def update_memory(
     )
     lock_opened = (not is_locked_explicit) and (
         any(k in low_text for k in ("đã mở khóa", "mở khóa thành công", "ấn bản đang cầm"))
-        or any("đã mở" in s.casefold() for s in statuses)
+        or any("đã mở" in str(s or "").casefold() for s in statuses)
         or unlocked_via_action
     )
 
@@ -196,7 +196,7 @@ def update_memory(
             stamp_in_dom = True
         else:
             for st_msg in statuses:
-                m_st_status = re.search(r"\b(LC-\d+)\b", st_msg, re.IGNORECASE)
+                m_st_status = re.search(r"\b(LC-\d+)\b", str(st_msg or ""), re.IGNORECASE)
                 if m_st_status:
                     stamp_val = m_st_status.group(1).upper()
                     stamp_in_dom = bool(re.search(rf"\b{re.escape(stamp_val)}\b", text, re.IGNORECASE))
@@ -279,7 +279,7 @@ def update_memory(
         memory["_form_dirty_step"] = step
     else:
         status_refilled = any(
-            any(k in s.casefold() for k in ("đã điền lại", "đã đối chiếu", "cho phép gửi lại"))
+            any(k in str(s or "").casefold() for k in ("đã điền lại", "đã đối chiếu", "cho phép gửi lại"))
             for s in statuses
         )
         dirty_step = int(memory.get("_form_dirty_step") or 0)

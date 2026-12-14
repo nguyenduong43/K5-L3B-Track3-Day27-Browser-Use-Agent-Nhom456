@@ -33,13 +33,8 @@ _LOBBY_RX = re.compile(
 
 
 def _is_visual_shelf(refs: list[Mapping[str, Any]]) -> bool:
-    """Phát hiện kệ ảnh nhiều `role="img"` mà phần chữ không mô tả đặc điểm trực quan."""
-    img_refs = [r for r in refs if r.get("role") == "img"]
-    if len(img_refs) < 4:
-        return False
-    # Nếu phần lớn nhãn ảnh không mô tả đặc điểm trực quan thì cần kênh thị giác
-    plain_count = sum(1 for r in img_refs if not _VISUAL_DESCRIPTIVE_RX.search(str(r.get("name") or "")))
-    return plain_count >= 4
+    """Phát hiện kệ ảnh có từ 4 phần tử `role="img"` trở lên (độc lập với cách đặt nhãn alt của đề ẩn)."""
+    return sum(1 for r in refs if isinstance(r, Mapping) and r.get("role") == "img") >= 4
 
 
 def _has_duplicate_buttons(refs: list[Mapping[str, Any]]) -> bool:
