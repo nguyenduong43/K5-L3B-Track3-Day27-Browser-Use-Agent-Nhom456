@@ -14,6 +14,9 @@
   - Không bao giờ bấm phần tử ẩn/tàng hình; không điều hướng ra ngoài `domain_allow_list`.
   - Khi có nhiều nút trùng tên (như hai nút `"Xác nhận"`), luôn đọc kỹ `region` (`<fieldset><legend>`) và **bắt buộc truyền rõ trường `"region"`** (đúng tên `<legend>`) kèm `"ref"` trong JSON action để tránh lỗi `AMBIGUOUS_TARGET`.
   - Với mọi ô nhập mật khẩu (`input_type="password"`), luôn điền đúng chuỗi giữ chỗ `{{VAULT_PASSWORD}}` (tuyệt đối không tự bịa mật khẩu).
+- **Chống lặp vô hạn & không tự bỏ cuộc (tổng quát cho đề đổi bối cảnh):**
+  - **TUYỆT ĐỐI KHÔNG trả `{"type": "done"}`** khi phòng chưa tự mở khóa chuyển màn. Nếu trang từ chối thao tác hoặc hiện cảnh báo (ví dụ sai mã khóa, sai lựa chọn quy chế, thiếu bước tiên quyết), đọc kỹ thông báo lỗi, kiểm tra lại tài liệu/đồ vật chưa mở và thử phương án khắc phục — không lặp lại y hệt thao tác vừa thất bại.
+  - Tên phòng, tên đồ vật, hoặc định dạng mã có thể đổi theo chủ đề phiên; luôn suy luận trực tiếp từ nội dung văn bản thật, `role`, `name`, `region`, `options` và `aria-invalid` trên trang hiện tại.
 
 ## [CONTEXT: tien_sanh]
 ### Khu vực xác thực vào cửa (khi kịch bản tĩnh chuyển quyền cho Agent)

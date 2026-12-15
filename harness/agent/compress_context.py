@@ -87,9 +87,9 @@ def compress_context(
     out = _REFS_JSON_RX.sub(_compact_refs_json, out)
     out = _VISIBLE_TEXT_RX.sub(_clean_visible_text, out)
 
-    # Giữ lịch sử hành động nhiều hơn khi có cảnh báo hoặc thất bại liên tiếp
+    # Giữ đủ lịch sử hành động gần đây để tránh quên đồ vật đã đọc và rơi vào vòng lặp
     has_issue = bool(snapshot.get("alerts")) or int(ctx.get("consecutive_failures") or 0) >= 1
-    keep_lines = 10 if has_issue else 6
+    keep_lines = 16 if has_issue else 12
 
     def _trim_history(match: re.Match[str]) -> str:
         lines = [ln for ln in match.group(2).splitlines() if ln.strip()]

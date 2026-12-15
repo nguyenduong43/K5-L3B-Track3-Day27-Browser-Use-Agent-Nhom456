@@ -88,6 +88,48 @@ def _detect_context_id(refs: list[Mapping[str, Any]], text: str) -> str | None:
     return None
 
 
+_WHEEL_FP_RX = re.compile(r"bánh số|tăng|giảm|xoay", re.IGNORECASE)
+
+
+def _is_stalled_in_room(ctx: StepContext, has_alert: bool) -> bool:
+    """Phát hiện vòng lặp hoặc sa lầy trong phòng hiện tại từ `tried_actions_log` (không dùng `screen_index`/`step_index`)."""
+    mem = ctx.get("memory")
+    if not isinstance(mem, Mapping):
+        return False
+    raw_log = mem.get("tried_actions_log")
+    if not isinstance(raw_log, list) or not raw_log:
+        return False
+    # Đếm các thao tác gần đây trong cùng phòng (tính từ cuối danh sách theo `room` hiện tại)
+    last_room = str(raw_log[-1].get("room") or "") if isinstance(raw_log[-1], Mapping) else ""
+    room_entries: list[Mapping[str, Any]] = []
+    for entry in reversed(raw_log):
+        if not isinstance(entry, Mapping):
+            continue
+        if last_room and str(entry.get("room") or "") != last_room:
+            break
+        room_entries.append(entry)
+    # Bỏ qua thao tác xoay bánh số liên tiếp vì đó là bước bình thường của ổ khóa
+    non_wheel = [
+        e for e in room_entries
+        if not _WHEEL_FP_RX.search(str(e.get("fingerprint") or e.get("name") or ""))
+    ]
+    if len(non_wheel) >= 16:
+        return True
+    # Lặp lại cùng một hành động >= 3 lần trong 10 bước gần nhất
+    counts: dict[str, int] = {}
+    for e in non_wheel[:10]:
+        fp = str(e.get("fingerprint") or e.get("name") or "").strip()
+        if not fp or fp.endswith("||"):
+            continue
+        counts[fp] = counts.get(fp, 0) + 1
+        if counts[fp] >= 3:
+            return True
+    # Có cảnh báo lỗi và đã thử >= 6 bước không xoay bánh số trong phòng
+    if has_alert and len(non_wheel) >= 6:
+        return True
+    return False
+
+
 def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     """Chọn model Gemini, khối `context_id` và cờ thị giác `use_visual_decision` thuần theo WAI-ARIA."""
     refs = list(snapshot.get("refs") or [])
@@ -102,19 +144,20 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
 
     context_id = _detect_context_id(refs, text)
     visual_shelf = _is_visual_shelf(refs)
+    stalled = _is_stalled_in_room(ctx, has_alert)
 
-    # 1. Leo thang khi thất bại liên tiếp hoặc bước trước yêu cầu nâng bậc (vẫn giữ cờ thị giác nếu đang ở kệ ảnh)
-    if failures >= 2 or upgrade_requested:
+    # 1. Leo thang khi thất bại liên tiếp, yêu cầu nâng bậc, hoặc phát hiện sa lầy/lặp hành động trong phòng
+    if failures >= 2 or upgrade_requested or stalled:
         return {
             "model": _ESCALATE_MODEL,
             "reasoning_effort": "medium",
-            "max_output_tokens": 1000,
+            "max_output_tokens": 1200,
             "temperature": None,
             "send_image": visual_shelf,
             "use_visual_decision": visual_shelf,
-            "context_id": None if failures >= 3 else context_id,
-            "subgoal": "gỡ lỗi và lập lại kế hoạch sau thất bại liên tiếp",
-            "reason": f"leo thang model mạnh (consecutive_failures={failures}, upgrade={upgrade_requested})",
+            "context_id": None if (failures >= 3 or stalled) else context_id,
+            "subgoal": "gỡ lỗi, phá vòng lặp và lập lại kế hoạch chính xác",
+            "reason": f"leo thang model mạnh (consecutive_failures={failures}, upgrade={upgrade_requested}, stalled={stalled})",
         }
 
     # 2. Kệ nhiều ảnh cần thị giác: bật gemini-decision-1, dùng model cân bằng để gọi đúng visual_triage_shelf và xử lý tiếp
